@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Galaxia de Karen Maje</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+      background: radial-gradient(ellipse at bottom, #0d1b2a 0%, #000 100%);
+    }
+    canvas { display: block; cursor: grab; }
+
+    /* ===== Carta ===== */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+      animation: fadeInOverlay 1s ease-in-out;
+    }
+
+    @keyframes fadeInOverlay {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .card {
+      background: #fff8dc;
+      border: 3px solid #ffd700;
+      border-radius: 15px;
+      width: 400px;
+      padding: 25px;
+      text-align: center;
+      box-shadow: 0 0 30px gold;
+      position: relative;
+      animation: zoomIn 1.2s ease-in-out;
+    }
+
+    @keyframes zoomIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .card img {
+      width: 80%;
+      max-height: 250px;
+      border-radius: 10px;
+      border: 3px solid gold;
+      object-fit: contain;
+      box-shadow: 0 0 20px gold;
+      margin-bottom: 15px;
+      margin-top: 25px;
+      animation: pulse 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px gold; }
+      50% { transform: scale(1.05); box-shadow: 0 0 40px gold; }
+    }
+
+    .card h2 {
+      font-family: 'Georgia', serif;
+      color: #d4af37;
+      font-size: 1.8em;
+      margin-bottom: 15px;
+      animation: fadeDown 1s ease;
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card p {
+      font-size: 1.2em;
+      color: #333;
+      margin-top: 10px;
+      line-height: 1.4em;
+      animation: fadeUp 1.3s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      font-size: 22px;
+      cursor: pointer;
+      color: #d4af37;
+      transition: transform 0.3s ease;
+    }
+
+    .close-btn:hover {
+      transform: scale(1.2);
+      color: #ff8800;
+    }
+
+    /* ===== Corazones ===== */
+    .heart {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      background: url('https://cdn-icons-png.flaticon.com/512/833/833472.png') no-repeat center/contain;
+      animation: floatHeart 5s ease-in-out infinite;
+      z-index: 25;
+    }
+
+    @keyframes floatHeart {
+      0% { transform: translateY(0) scale(0.9); opacity: 1; }
+      50% { transform: translateY(-40px) scale(1.2); opacity: 0.6; }
+      100% { transform: translateY(0) scale(0.9); opacity: 1; }
+    }
+
+    /* ===== Partículas ===== */
+    .particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: radial-gradient(circle, #ffd700, rgba(255, 215, 0, 0.3));
+      border-radius: 50%;
+      animation: sparkle 2s infinite ease-in-out;
+    }
+
+    @keyframes sparkle {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.5); opacity: 0.3; }
+    }
+
+    /* Meteoritos */
+    .meteor {
+      position: absolute;
+      width: 80px;
+      height: 4px;
+      background: linear-gradient(90deg, rgba(255,255,255,1), rgba(255,255,255,0));
+      opacity: 0.8;
+      transform: rotate(-45deg);
+      animation: meteorMove 3s linear infinite;
+    }
+
+    @keyframes meteorMove {
+      0% { transform: translateX(-100px) translateY(-100px) rotate(-45deg); opacity: 1; }
+      100% { transform: translateX(120vw) translateY(120vh) rotate(-45deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="galaxy"></canvas>
+
+  <!-- Carta dinámica -->
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <span class="close-btn" onclick="closeCard()">✖</span>
+      <img id="planetImage" src="" alt="Planeta">
+      <h2 id="planetTitle"></h2>
+      <p id="planetMessage"></p>
+    </div>
+  </div>
+
+  <!-- Música romántica -->
+  <audio id="romanticMusic" loop>
+    <source src="music.mp3" type="audio/mp3">
+  </audio>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const canvas = document.getElementById('galaxy');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.z = 70;
+
+    /* === Iluminación === */
+    const ambientLight = new THREE.AmbientLight(0xffffff, 2.5);
+    scene.add(ambientLight);
+
+    const pointLight = new THREE.PointLight(0xffffff, 3);
+    pointLight.position.set(10, 20, 20);
+    scene.add(pointLight);
+
+    /* === Estrellas === */
+    const starsGeometry = new THREE.BufferGeometry();
+    const starVertices = [];
+    for (let i = 0; i < 12000; i++) {
+      starVertices.push((Math.random() - 0.5) * 3000);
+      starVertices.push((Math.random() - 0.5) * 3000);
+      starVertices.push((Math.random() - 0.5) * 3000);
+    }
+    starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+    const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, transparent: true });
+    const starField = new THREE.Points(starsGeometry, starsMaterial);
+    scene.add(starField);
+
+    /* === Planetas === */
+    function createPlanet(size, texture, distance, speed, title, message, image) {
+      const material = new THREE.MeshPhongMaterial({
+        map: new THREE.TextureLoader().load(texture),
+        shininess: 80,
+        specular: 0xffffff
+      });
+      const planet = new THREE.Mesh(new THREE.SphereGeometry(size, 64, 64), material);
+      planet.userData = { distance, angle: Math.random() * Math.PI * 2, speed, title, message, image };
+      scene.add(planet);
+      return planet;
+    }
+
+    const planets = [
+      createPlanet(1, 'textures/mercury.jpg', 15, 0.003, 'Mercurio', 'Eres el primer pensamiento al despertar, como Mercurio, el más cercano a mi corazón.', 'img/foto2.jpg'),
+      createPlanet(1.2, 'textures/venus.jpg', 20, 0.0028, 'Venus', 'Tu belleza es como Venus, la estrella más brillante en mi cielo.', 'img/foto6.jpg'),
+      createPlanet(1.8, 'textures/earth.jpg', 27, 0.002, 'Tierra', 'Mi mundo gira alrededor de ti, igual que la Tierra alrededor del sol.', 'img/foto4.jpg'),
+      createPlanet(1.5, 'textures/mars.jpg', 35, 0.0015, 'Marte', 'Nuestro amor es fuerte como Marte, el planeta guerrero.', 'img/foto3.jpg'),
+      createPlanet(2.5, 'textures/jupiter.jpg', 40, 0.0013, 'Júpiter', 'Mi amor por ti es tan grande como Júpiter, el gigante de nuestra galaxia.', 'img/foto5.jpg')
+    ];
+
+    /* === Saturno especial === */
+    const saturn = createPlanet(3, 'textures/saturn.jpg', 48, 0.001, 'Karen Maje', 'Eres mi estrella favorita en todo el universo, la luz que ilumina mis días y la razón por la que mi galaxia brilla. 💖 Siempre estaré a tu lado, porque eres lo mejor que me ha pasado.', 'img/foto.jpg');
+
+    const ringGeometry = new THREE.RingGeometry(4, 5.5, 64);
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      map: new THREE.TextureLoader().load('textures/rings.png'),
+      transparent: true,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+    ring.rotation.x = Math.PI / 2.5;
+    saturn.add(ring);
+
+    /* Partículas alrededor de Saturno */
+    const particles = [];
+    for (let i = 0; i < 100; i++) {
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff799 })
+      );
+      particle.userData = {
+        angle: Math.random() * Math.PI * 2,
+        radius: 5 + Math.random() * 2,
+        speed: 0.004 + Math.random() * 0.002
+      };
+      saturn.add(particle);
+      particles.push(particle);
+    }
+
+    /* === Movimiento libre Desktop + Móvil === */
+    let isDragging = false;
+    let previousPosition = { x: 0, y: 0 };
+
+    // Mouse
+    canvas.addEventListener('mousedown', e => {
+      isDragging = true;
+      previousPosition = { x: e.clientX, y: e.clientY };
+      canvas.style.cursor = 'grabbing';
+    });
+    canvas.addEventListener('mouseup', () => {
+      isDragging = false;
+      canvas.style.cursor = 'grab';
+    });
+    canvas.addEventListener('mousemove', e => {
+      if (isDragging) {
+        const delta = { x: e.clientX - previousPosition.x, y: e.clientY - previousPosition.y };
+        scene.rotation.y += delta.x * 0.005;
+        scene.rotation.x += delta.y * 0.005;
+        previousPosition = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    // Touch para móviles
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        isDragging = true;
+        previousPosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', () => {
+      isDragging = false;
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+      if (isDragging && e.touches.length === 1) {
+        const delta = {
+          x: e.touches[0].clientX - previousPosition.x,
+          y: e.touches[0].clientY - previousPosition.y
+        };
+        scene.rotation.y += delta.x * 0.005;
+        scene.rotation.x += delta.y * 0.005;
+        previousPosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+
+    /* === Detectar clic/tap en planetas === */
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    function handleInteraction(clientX, clientY) {
+      mouse.x = (clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      const allPlanets = [...planets, saturn];
+      const intersects = raycaster.intersectObjects(allPlanets);
+
+      if (intersects.length > 0) {
+        const clickedPlanet = intersects[0].object.userData;
+        openCard(clickedPlanet.title, clickedPlanet.message, clickedPlanet.image);
+      }
+    }
+
+    window.addEventListener('click', e => handleInteraction(e.clientX, e.clientY));
+    window.addEventListener('touchend', e => {
+      if (e.changedTouches.length === 1) {
+        handleInteraction(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }
+    }, { passive: true });
+
+    /* === Animación === */
+    function animate() {
+      requestAnimationFrame(animate);
+      starField.rotation.y += 0.0003;
+      camera.position.z = 70 + Math.sin(Date.now() * 0.0005) * 2;
+
+      planets.forEach(p => {
+        p.userData.angle += p.userData.speed;
+        p.position.x = Math.cos(p.userData.angle) * p.userData.distance;
+        p.position.z = Math.sin(p.userData.angle) * p.userData.distance;
+      });
+
+      saturn.userData.angle += saturn.userData.speed;
+      saturn.position.x = Math.cos(saturn.userData.angle) * saturn.userData.distance;
+      saturn.position.z = Math.sin(saturn.userData.angle) * saturn.userData.distance;
+
+      particles.forEach(pt => {
+        pt.userData.angle += pt.userData.speed;
+        pt.position.x = Math.cos(pt.userData.angle) * pt.userData.radius;
+        pt.position.z = Math.sin(pt.userData.angle) * pt.userData.radius;
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    /* === Carta dinámica === */
+    function openCard(title, message, image) {
+      document.getElementById('planetTitle').textContent = title;
+      document.getElementById('planetMessage').textContent = message;
+      document.getElementById('planetImage').src = image;
+      document.getElementById('overlay').style.display = 'flex';
+      spawnHearts();
+      spawnParticles();
+      spawnMeteor();
+    }
+
+    function closeCard() {
+      document.getElementById('overlay').style.display = 'none';
+    }
+
+    /* Animaciones extra */
+    function spawnHearts() {
+      for (let i = 0; i < 15; i++) {
+        const heart = document.createElement('div');
+        heart.classList.add('heart');
+        heart.style.left = Math.random() * (window.innerWidth - 30) + 'px';
+        heart.style.top = Math.random() * (window.innerHeight - 30) + 'px';
+        document.body.appendChild(heart);
+        setTimeout(() => heart.remove(), 6000);
+      }
+    }
+
+    function spawnParticles() {
+      for (let i = 0; i < 20; i++) {
+        const particle = document.createElement('div');
+        particle.classList.add('particle');
+        particle.style.left = Math.random() * window.innerWidth + 'px';
+        particle.style.top = Math.random() * window.innerHeight + 'px';
+        document.body.appendChild(particle);
+        setTimeout(() => particle.remove(), 4000);
+      }
+    }
+
+    function spawnMeteor() {
+      const meteor = document.createElement('div');
+      meteor.classList.add('meteor');
+      meteor.style.left = Math.random() * window.innerWidth + 'px';
+      meteor.style.top = Math.random() * window.innerHeight + 'px';
+      document.body.appendChild(meteor);
+      setTimeout(() => meteor.remove(), 3000);
+    }
+
+    /* Música automática */
+    window.addEventListener('load', () => {
+      const music = document.getElementById('romanticMusic');
+      music.play().catch(() => {
+        window.addEventListener('click', () => music.play(), { once: true });
+      });
+    });
+  </script>
+</body>
+</html>
